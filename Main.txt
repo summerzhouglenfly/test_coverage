@@ -1,0 +1,85 @@
+#!/usr/bin/env python
+import ScriptCoverage
+import AppRegManager
+import Config 
+#-------------------------------------------------------------------------------
+#Main()
+#-------------------------------------------------------------------------------
+ScriptCoverage = ScriptCoverage.ScriptCoverageClass()
+
+print r"-It is the begining of coverage analysis!"
+
+print r"It is checkCL!" 
+if Config.CheckCL_Enable:
+    ScriptCoverage.CheckCL()
+
+print r"It is MakeFolder!"   
+if Config.MakeFolder_Enable:
+    ScriptCoverage.Mkfolder()
+
+print r"It is EmptyServerFolder!"   
+if Config.EmptyServerFolder_Enable:
+    ScriptCoverage.EmptyServerFolder()
+    
+print r"It is ClientCopyBinaryAndCmodel From Server!"   
+if Config.CliCopyBinCmodelFromSer_Enable:
+    ScriptCoverage.SyncAndCopyCmodel()
+    
+print r"It is CopyBinaryFromQ!"   
+if Config.CopyCL_Enable:
+    ScriptCoverage.CopyBinaryFromQ()
+
+print r"It is SyncCmodelFromPerforce!"   
+if Config.SyncCL_Enable:
+    ScriptCoverage.SyncCmodelFromPerforce()
+
+print r"It is BuildCModelWithCov!" 
+if Config.Build_Enable:
+    ScriptCoverage.BuildCmodelWithCov()
+
+print r"It is CopyAndEditBatchFromRegression!" 
+if Config.CopyBatch_Enable:
+    ScriptCoverage.CopyAndEditBatchFromRegression()
+
+print r"It is RunRegression!" 
+if Config.RunCovReg_Enable:
+    ScriptCoverage.RunBatch()
+    
+print r"It is Run2DBenchRegression!" 
+if Config.DBenchReg_Enable:
+    AppReg = AppRegManager.DBenchReg()
+    AppReg.Execuate()
+
+print r"It is RunVATRegression!" 
+if Config.VATReg_Enable:
+    AppReg = AppRegManager.VATReg()
+    AppReg.Execuate()
+
+ScriptCoverage.EndRegression()
+#-------------------------------------------
+
+print r"It is GenerateCovReport!"
+if Config.GenCovRet_Enable:
+    ScriptCoverage.CovMergeResults()
+
+print r"It is ServerMergeResults!"
+if Config.ServerMergeResults_Enable:
+    ScriptCoverage.ServerMergeResults()
+    
+print r"It is GenModuleDetailRep!"
+if Config.GenDetails_Enable:
+    ScriptCoverage.GenerateDetails()
+
+print r"It is RefineResults!"
+if Config.RefResults_Enable:
+    ScriptCoverage.RefineResults()
+
+print r"It is SendResults!"
+if Config.SendResults_Enable:
+    ScriptCoverage.SendResults()
+
+print r"It is InsInfoToDB!"
+if Config.InfoIntoDB_Enable:
+    ScriptCoverage.InsInfoToDB()
+
+print r"-It is the end of coverage analysis!"

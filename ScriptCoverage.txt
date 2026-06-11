@@ -1,0 +1,183 @@
+import os,sys,shutil,glob,re,time
+import fileinput,subprocess
+import Config
+
+
+class ScriptCoverageClass:
+    CL = ''  #396518----------------------------------change
+    CCDataPath = r'D:\CCData'
+    CLDirPath = CCDataPath + r'\CL'
+    CLBinaryPath = CLDirPath + r'\binary'
+    CLBackupPath = CLDirPath + r'\backup'
+    CovPath = r'D:\CCSY'
+    ResultsPath = CCDataPath + r'\Results'
+    CoverageBatchPath = CCDataPath + r'\batch'
+    ServerProjectPath = Config.ServerComputerName+r'\Arise'
+    ServerDataPath = ServerProjectPath+r'\CCData'
+    ServerDirPath = ServerDataPath + r'\CL'
+    #ServerBinaryPath = ServerDirPath + r'\binary'
+    ServerBackupPath = ServerDirPath + r'\backup'
+    ServerCovPath = ServerProjectPath+r'\CCSY'
+    ServerResultsPath = ServerDataPath + r'\Results'
+    ServerCoverageBatchPath = ServerDataPath + r'\batch'
+    ServerCModelPath = ServerProjectPath + r'\cmodel'
+    PlayerLogPath = CCDataPath + r'\PlayerLog'
+    DataPath = CCDataPath + r'\Data'
+    FinalSummaryPath = CCDataPath + r'\FinalSummary'
+    Branch = r"Arise/cmodel/"
+    ModuleGroup={}
+    All_Batches = Config.AllBatchModule
+    sharePath = r'X:\ABT\Coverage\Arise'
+    
+
+    def CheckCL(self):
+        bpath = r"K:"
+        while(self.mapAndcheck(bpath,r"\\sape-filesrv\build_results\ABT2\Arise_x64")==0):
+            nowtime = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()) 
+            print nowtime + " "+bpath+" can't connected!\n"
+            print "I'm sleeping for 900 seconds\n"
+            time.sleep(900)                      
+        #Q = r'\\sape-filesrv\build_results\ABT2\Elite4000_x64'
+        LastOkFile = os.path.join(bpath,r'Last_ok_changelist.txt')
+        #--------read lastok cl--------
+        f = open(LastOkFile,'r')
+        self.CL = f.readline().strip()
+        print "newchangelist:"+self.CL+"\n"
+        #self.CL = "396518"
+        f.close()
+        #--------read local cl--------
+        if os.path.exists(r"D:\CCData\CL\cl.txt"):
+            clfile = open(r'D:\CCData\CL\cl.txt','r')
+            oldcl = clfile.readline().strip()
+            print "oldchangelist:"+oldcl+"\n"
+            clfile.close()
+            if int(oldcl)>=int(self.CL):
+                print "No New changelist,Exit!!!"
+                BlatCmd  = "blat notice -subject \"Arise: No NEW CL since "+oldcl+"\" -body \"No new cl!\" -to FennyXiang@glenfly.com -from CodeCoverage@glenfly.com"
+                print BlatCmd
+                subprocess.call( BlatCmd, shell = True )       
+                sys.exit()     
+        if not os.path.exists(self.CCDataPath): #creat CL directory
+             os.mkdir(self.CCDataPath)
+        if not os.path.exists(self.CLDirPath):
+             os.mkdir(self.CLDirPath)
+        clfile = open(r'D:\CCData\CL\cl.txt','w')
+        clfile.write(self.CL)          
+        clfile.close()
+    
+    def SyncCmodelFromPerforce(self):
+        #pass
+        subprocess.call(r"p4 set P4Port=zxshscm01.glenfly.com:2666 P4User="+Config.p4user+r" P4Passwd="+Config.p4passwd+r" p4client="+Config.ClientComputerName,shell = True)
+        subprocess.call(r"p4 sync -f //hw/Arise/...@" + self.CL,shell = True)
+        subprocess.call(r"p4 sync  //hw/abt/CodeCoverage/...#head",shell = True)#sync for new coverage code
+	subprocess.call(r"p4 sync  //hw/abt/ModelRegression/...#head",shell = True)#sync the latest vector_info_table_Arise.csv for the coverage code
+	subprocess.call(r"p4 sync  //hw/abt/Regression/...#head",shell = True)#sync for generating batches
+        subprocess.call(r"p4 sync  //hw/Reg/...#head",shell = True)#sync for exclude & app batch
+        #subprocess.call(r"p4 sync  //hw/Infrastructure/tool/ProcessWatcher/...#head",shell = True)#sync for KillProcessImage
+
+    def SyncAndCopyCmodel(self):
+        subprocess.call(r"p4 set P4Port=zxshscm01.glenfly.com:2666 P4User="+Config.p4user+r" P4Passwd="+Config.p4passwd+r" p4client="+Config.ClientComputerName,shell = True)
+        subprocess.call(r"p4 sync  //hw/abt/CodeCoverage/...#head",shell = True)#sync for new coverage code
+        subprocess.call(r"p4 sync  //hw/abt/ModelRegression/...#head",shell = True)#sync the latest vector_info_table_Arise.csv for the coverage code
+        subprocess.call(r"p4 sync  //hw/abt/Regression/...#head",shell = True)#sync for generating batches
+        subprocess.call(r"p4 sync  //hw/Reg/...#head",shell = True)#sync for exclude & app batch
+        #subprocess.call(r"p4 sync  //hw/Infrastructure/tool/ProcessWatcher/...#head",shell = True)#sync for KillProcessImage
+        while 1:
+            name = glob.glob(self.ServerResultsPath+ r"\build_done_*.txt")
+            print name
+            if name:
+                self.CL = name[0].split(r"build_done_")[1].split(r".")[0]
+                print self.CL
+                #subprocess.call( r'del D:\CCData\CL\backup\*.* /F /Q /S', shell = True ) 
+                os.system(r"xcopy " + self.ServerBackupPath + r"\*.* " + self.CLBackupPath + r" /y /e /I")
+                os.system(r"copy " + self.ServerDirPath +r'\cl.txt '+ self.CLDirPath + " /y")
+                os.system(r"xcopy " + self.ServerCoverageBatchPath + r"\*.* " + self.CoverageBatchPath + r" /y /e /I")
+                subprocess.call( r'del D:\CCSY\CModel.cov /F /Q', shell = True )
+                os.system(r"copy "+ self.ServerCovPath + r"\CModel.cov D:\CCSY\CModel.cov /y")
+                os.system(r"rmdir D:\vpn\hw\Arise\cmodel /Q /S")
+                if not os.path.exists(r"D:\vpn\hw\Arise"):
+                    os.mkdir(r"D:\vpn\hw\Arise")
+                os.mkdir(r"D:\vpn\hw\Arise\cmodel")
+                os.system(r"xcopy "+ self.ServerCModelPath + r"\*.* D:\vpn\hw\Arise\cmodel /y /e")
+                subprocess.call( r'covclear -q', shell = True )
+                break
+            print "****************wait server"+Config.ServerComputerName + r"\\build_done_*.txt.....*****************\n"        
+            #time.sleep(900)
+	
+    def mapAndcheck(self,mapName,path):
+        print mapName+" "+path
+        if os.path.exists(mapName):
+            mapresult = mapName+" already connected.\n"
+            print mapresult
+            return 1
+        else:
+            map_command = "net use "+ mapName +" "+path+" "+Config.passwd+" /user:"+Config.username
+            print map_command
+            bMapSuc = os.system(map_command)
+            if bMapSuc == 0:
+                print mapName+" connected.\n"
+                return 1
+            else:
+                print mapName+" can't connected.\n"
+                return 0
+                        
+    def Mkfolder(self):
+        os.system(r"rmdir "+self.CLBackupPath+r" /Q /S")
+        os.system(r"rmdir "+self.CLBinaryPath+r" /Q /S")
+        
+        if not os.path.exists(self.CCDataPath): #creat CL directory
+             os.mkdir(self.CCDataPath)
+        if not os.path.exists(self.CLDirPath):
+             os.mkdir(self.CLDirPath)
+        if not os.path.exists(self.CLBinaryPath):
+             os.mkdir(self.CLBinaryPath)
+        if not os.path.exists(self.CLBackupPath):
+             os.mkdir(self.CLBackupPath)
+        if not os.path.exists(self.ResultsPath):
+             os.mkdir(self.ResultsPath)
+        if not os.path.exists(self.CoverageBatchPath):
+             os.mkdir(self.CoverageBatchPath)
+        if not os.path.exists(self.DataPath):
+             os.mkdir(self.DataPath)
+        if not os.path.exists(self.PlayerLogPath):
+             os.mkdir(self.PlayerLogPath)
+        if not os.path.exists(self.FinalSummaryPath):
+             os.mkdir(self.FinalSummaryPath)
+        if not os.path.exists(self.CovPath):
+             os.mkdir(self.CovPath)
+        
+        
+    def EmptyServerFolder(self):
+        #empty O:\Arise path
+        os.system(r"rmdir "+self.ServerProjectPath+r" /Q /S")
+        if not os.path.exists(self.ServerProjectPath):
+             os.mkdir(self.ServerProjectPath)
+        if not os.path.exists(self.ServerDataPath):
+             os.mkdir(self.ServerDataPath)
+        if not os.path.exists(self.ServerDirPath):
+             os.mkdir(self.ServerDirPath)
+        if not os.path.exists(self.ServerBackupPath):
+             os.mkdir(self.ServerBackupPath)
+        if not os.path.exists(self.ServerCovPath):
+             os.mkdir(self.ServerCovPath)
+        if not os.path.exists(self.ServerResultsPath):
+             os.mkdir(self.ServerResultsPath)
+        if not os.path.exists(self.ServerCoverageBatchPath):
+             os.mkdir(self.ServerCoverageBatchPath)
+        if not os.path.exists(self.ServerCModelPath):
+             os.mkdir(self.ServerCModelPath)
+                        
+    def CopyBinaryFromQ(self):         
+         #delete old binary files
+         #subprocess.call( r"del /S /Q " + self.CLDirPath, shell = True )
+         
+         bpath = r"K:"
+         while 1:
+             print "Copy CL:"+ self.CL
+             if os.path.exists(bpath + "\\" + self.CL + r'\binary'):
+                 os.system(r"xcopy " + bpath + "\\" + self.CL + r'\binary\*.* ' + self.CLBackupPath + " /y /e")
+                 os.system(r"copy D:\vpn\hw\Arise\cmodel\Player\ReconImageBuffer.dll " + self.CLBackupPath + " /y")                 
+                 break
+             else:
+                 print "copy binary fail,not exist binary path:"+bpath + "\\" + self.CL + r'\binary!!!'
+                 time.sleep(900)

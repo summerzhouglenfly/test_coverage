@@ -1,0 +1,145 @@
+#!/usr/bin/env python
+import subprocess,sys
+import os,glob,fileinput,re
+import datetime,Config
+
+#---------------------------------------------------------------------------------------------------------------
+class AppReg:
+    #def Prepare(self):
+    #    pass
+    #def Run(self):
+    #    pass
+    #def PostProcessing(self):
+    #    pass
+    
+    def Execuate(self):
+        self.Prepare()
+        self.Run()
+        self.PostProcessing()
+
+#---------------------------------------------------------------------------------------------------------------
+class DBenchReg(AppReg):
+    #_VC9DevenvCmd = r"C:\Program Files\Microsoft Visual Studio 9.0\Common7\IDE\devenv"
+    #_EUDPBuildCmd = '\"' + _VC9DevenvCmd + '\" ' + r"E:\vpn\hw\Excalibur-lite1000\CModel\EU\EudpTestBench\EudpTestBench.sln /rebuild Debug"
+    #print _EUDPBuildCmd
+    def Prepare(self):
+        subprocess.call(r"p4 set P4Port=zxshscm01.glenfly.com:2666 P4User="+Config.p4user+r" P4Passwd="+Config.p4passwd+r" p4client="+Config.ClientComputerName,shell = True)
+        subprocess.call(r"p4 sync  //hw/Reg/...#head",shell = True)#sync for exclude & batch
+        os.system( r"TaskKill /F /T /IM perl.exe")
+	os.system( r"start /MIN D:\CCSY\KillDeadProcess_AllPlayer.pl")
+        #subprocess.call( r'p4 sync //hw/Excalibur-lite/CModel/EU/...#head', shell = True )
+	Datapath = r"D:\CCData\Data\2DBench"
+	CLBinaryPath = r"D:\CCData\CL\binary"
+	if not os.path.exists(Datapath):
+	   os.mkdir(Datapath)
+	os.system(r"rmdir "+CLBinaryPath+r" /Q /S")
+        if not os.path.exists(CLBinaryPath):
+            os.mkdir(CLBinaryPath)
+	#subprocess.call( r'del D:\CCData\CL\binary\*.* /F /Q /S', shell = True )        
+	#subprocess.call( r'copy E:\vpn\hw\Elite2500\CModel\Player\Elite.dll E:\CCData\CL\binary\  /Y', shell = True )
+	subprocess.call( r'copy D:\CCData\CL\backup\Elite.dll D:\CCData\CL\binary\ /Y', shell = True )
+	subprocess.call( r'copy D:\CCData\CL\backup\Elite.ini D:\CCData\CL\binary\ /Y', shell = True )
+	subprocess.call( r'copy D:\CCData\CL\backup\VideoBench.exe D:\CCData\CL\binary\ /Y', shell = True )
+	subprocess.call( r'copy D:\CCData\CL\backup\MSVD_Core.dll D:\CCData\CL\binary\ /Y', shell = True )
+	subprocess.call( r'copy D:\CCData\CL\backup\ExportSurface.dll D:\CCData\CL\binary\ /Y', shell = True )
+	subprocess.call( r'copy D:\CCData\CL\backup\VCP_Core.dll D:\CCData\CL\binary\ /Y', shell = True )
+	subprocess.call( r'copy D:\CCData\CL\backup\VCP_BE.dll D:\CCData\CL\binary\ /Y', shell = True )
+	subprocess.call( r'copy D:\vpn\hw\Reg\App\Arise\Elite_2D_BENCH\2DBENCH_CONFIG\MCEConfig.txt D:\CCData\CL\binary\ /Y', shell = True )
+        subprocess.call( r'covclear -q', shell = True )
+	#subprocess.call(r"p4 set P4Port=zxshscm01.glenfly.com:2666 P4User=SH_ARCH1 P4Passwd=hWgroup p4client=sat-reg51",shell = True)
+	#subprocess.call(r"p4 sync //hw/abt/Regression/Elite4000/...#head",shell=True);#p4 sync //hw/abt/Regression/Elite2000/...#head
+    
+    def Run(self):
+	#E:\\vpn\\hw\\Excalibur-lite2000
+        #cmd_file = open(r'\\hackerhu-vmt\vpn\hw\abt\Regression\Elite2000\Elite_2D_BENCH\BatchCommand.txt','r')
+        #//hw/Reg/App/Elite4000/Elite_2D_BENCH/2DBENCH_CONFIG/MCEConfig.txt
+        #//hw/Reg/App/Elite4000/Elite_2D_BENCH/BatchCommand.txt
+	cmd_file = open(r'D:\vpn\hw\Reg\App\Arise\Elite_2D_BENCH\BatchCommand.txt','r')
+        os.chdir(r'D:\CCData\CL\binary')
+        for line in cmd_file:
+            start = line.find('=>')
+            cmd = line[start+3:]
+            print cmd
+            subprocess.call( cmd, shell = True )
+        print r'end of 2DBENCH Local Bench!'
+        
+    def PostProcessing(self):
+        subprocess.call( r'copy D:\CCSY\CModel.cov D:\CCData\Data\2DBench\2DBench.cov', shell = True )
+        #2D_Bench.log
+        subprocess.call( r'copy D:\CCData\CL\binary\2D_Bench.log D:\CCData\PlayerLog\ /Y', shell = True )
+        subprocess.call( r'covclear -q', shell = True )
+
+class VATReg(AppReg):
+    CLBinaryPath = r"D:\CCData\CL\binary"
+    CLBackupPath = r"D:\CCData\CL\backup"
+    def Prepare(self):
+        subprocess.call(r"p4 set P4Port=zxshscm01.glenfly.com:2666 P4User="+Config.p4user+r" P4Passwd="+Config.p4passwd+r" p4client="+Config.ClientComputerName,shell = True)
+        subprocess.call(r"p4 sync  //hw/Reg/...#head",shell = True)#sync for exclude & batch
+	os.system( r"TaskKill /F /T /IM perl.exe")
+	os.system( r"start /MIN D:\CCSY\KillDeadProcess_AllPlayer.pl")
+	#------------------------------------------------------sync and build--------------------------------------------
+        #subprocess.call(r"p4 set P4Port=zxshscm01.glenfly.com:2666 P4User=SH_ARCH1 P4Passwd=hWgroup p4client=sat-reg51",shell = True)
+	#subprocess.call(r"p4 sync -f //hw/abt/CodeCoverage/Elite4000/VATcmd.bat",shell=True);
+        subprocess.call( r'covclear -q', shell = True )
+        Datapath = r"D:\CCData\Data\VAT"
+        
+	if not os.path.exists(Datapath):
+	   os.mkdir(Datapath)
+        #CLBinaryPath = r"D:\CCData\CL\binary"
+	os.system(r"rmdir "+self.CLBinaryPath+r" /Q /S")
+        if not os.path.exists(self.CLBinaryPath):
+            os.mkdir(self.CLBinaryPath)
+        os.system(r"xcopy "+self.CLBackupPath+r'\*.* '+self.CLBinaryPath+r" /y /e")
+	#------------------------------------------------------edit ini for compression_off--------------------------------------------
+	file_read = open(self.CLBackupPath + r"\Elite.ini",'r')
+        file_write = self.CLBackupPath + r"\Elite_compreoff.ini"
+        file_write_open = open(file_write,r'w')
+        for line in file_read:
+            if line.find("MODEL_EXT ENABLE_VIDEOCOMPRESSION")==0:
+                line="MODEL_EXT ENABLE_VIDEOCOMPRESSION           0   // Video Compression Disabled\n"
+            if line.find("MODEL_EXT ENABLE_VPPCOMPRESSION")==0:
+                line="MODEL_EXT ENABLE_VPPCOMPRESSION             0   // VPP Compression Disabled\n"
+            file_write_open.write(line)
+        file_write_open.close()
+        file_read.close()
+	#subprocess.call( r'copy D:\CCData\CL\backup\Elite_compreoff.ini D:\CCData\CL\binary\Elite_compreoff.ini /Y', shell = True )
+	#------------------------------------------------------edit ini for AUTOCLEAR_SECURITY--------------------------------------------
+	file_read = open(self.CLBackupPath + r"\Elite.ini",'r')
+        file_write = self.CLBackupPath + r"\Elite_AUTOCLEAR_SECURITY.ini"
+        file_write_open = open(file_write,r'w')
+        for line in file_read:
+            if line.find("MODEL_EXT ENABLE_VCP_AUTOCLEAR_PATCH")==0:
+                line="MODEL_EXT ENABLE_VCP_AUTOCLEAR_PATCH         0   //0: disable; 1: enable VCP autoclear patch to use CSP autoclear cmd to do VCP RT autoclear\n"
+            if line.find("MODEL_EXT ENABLE_SECURITY_RANGE")==0:
+                line="MODEL_EXT ENABLE_SECURITY_RANGE             1   // if enable, driver will send down security related MXU/MIU registers, like the range start/end pairs, the range authority registers for secure/nonsecure engines.\n"
+            if line.find("MODEL_EXT ENABLE_SECURITY_RANGE_VIDEO")==0:
+                line="MODEL_EXT ENABLE_SECURITY_RANGE_VIDEO       1   // control bit for video internal buffer\n"
+            if line.find("MODEL_EXT ENABLE_Y_SUM_OUTPUT")==0:
+                line="MODEL_EXT ENABLE_Y_SUM_OUTPUT               0   // 0: disable, 1: enable, dump sum of all Y pixels for the whole frame to memory\n"
+            file_write_open.write(line)
+        file_write_open.close()
+        file_read.close()
+	#subprocess.call( r'copy D:\CCData\CL\backup\Elite_AUTOCLEAR_SECURITY.ini D:\CCData\CL\binary\Elite_AUTOCLEAR_SECURITY.ini /Y', shell = True )
+	
+    def Run(self):
+	#------------------------------------------------------run batch--------------------------------------------
+	os.chdir(self.CLBinaryPath)
+        file = open(r'd:\vpn\hw\Reg\coverage\Arise\VideoBatch\VAT.bat',"r")
+	for line in file:
+            if line.find(r"@REM ")==0:
+               if line.find(r"@REM compression_OFF")==0:
+	          subprocess.call( r'copy '+self.CLBackupPath+r'\Elite_compreoff.ini '+self.CLBinaryPath+r'\Elite.ini /Y', shell = True )
+	       elif line.find(r"@REM VIDEO_AUTOCLEAR_SECURITY")==0:
+                  subprocess.call( r'copy '+self.CLBackupPath+r'\Elite_AUTOCLEAR_SECURITY.ini '+self.CLBinaryPath+r'\Elite.ini /Y', shell = True )
+	       else:
+                  subprocess.call( r'copy '+self.CLBackupPath+r'\Elite.ini '+self.CLBinaryPath+r'\Elite.ini /Y', shell = True ) 
+	    if line.find(r"VAT.exe")>=0:
+	       os.system(line)
+	subprocess.call( r'copy '+self.CLBackupPath+r'\Elite.ini '+self.CLBinaryPath+r'\Elite.ini /Y', shell = True )       
+	file.close()
+	print r'end of VATReg!'
+
+    def PostProcessing(self):
+        subprocess.call( r'copy D:\CCSY\CModel.cov D:\CCData\Data\VAT\VAT.cov', shell = True )
+        subprocess.call( r'copy D:\CCData\CL\binary\AVTlog.log D:\CCData\PlayerLog\ /Y', shell = True )
+        subprocess.call( r'covclear -q', shell = True )

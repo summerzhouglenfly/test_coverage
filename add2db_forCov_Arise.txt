@@ -1,0 +1,135 @@
+use DBI;
+use POSIX 'strftime';
+my $database = 'sat';
+my $hostname = 'satserver.glenfly.com';
+my $user = 'wsr';
+my $password = 'wsr';
+my $dsn = "DBI:mysql:database=$database;host=$hostname"; 
+my $dbh = DBI->connect($dsn,"wsr", "wsr");# Connect to target DB
+my $dir = "\\\\sape-filesrv\\build_results\\ABT2\\Arise_x64";
+
+my %projects = (
+        #'Elite2500'=>'V:\CodeCoverage\Elite2500',
+        'Arise'=>'D:\CCData\FinalSummary',
+		#'Elite3000'=>'E:\CCData_322359\FinalSummary',
+);
+
+foreach $nickname (keys %projects) {
+
+        my $lastcl = $projects{$nickname}."\\last_changelist.txt";
+        if (!-e $lastcl) {
+               open(OUT, ">$lastcl") or die ("Input file $! cannot be opened to write.\n");
+		       print OUT 0;
+		       close(OUT);
+        }
+		$last_cl=&get_last_cl($projects{$nickname}."\\last_changelist.txt");
+		
+		opendir DIR, $projects{$nickname} or die "cannot open ".$projects{$nickname}.":: $!";
+		foreach my $file (readdir DIR){
+			if($file =~ /final\_summary\_(\d+)\.txt/){
+				#chomp($1);
+				if($1>$last_cl){
+					getFileTime($1);
+					add2db($projects{$nickname}."\\".$file,$nickname);
+					write_last_cl($projects{$nickname}."\\last_changelist.txt",$1);
+				}				
+			}
+		}
+		closedir DIR;
+}
+$dbh->disconnect();  
+
+sub add2db
+{
+        my ($file,$prj) = @_;#$file:\HackerHu\CodeCoverage\Elite\final_summary_28892.txt,$prj=Elite
+        my ($cl) = ($file=~/final\_summary\_(\d+)\.txt/);
+        open (FI,$file);
+        while(<FI>){
+                if (($_=~/...\/hw\/Arise\/cmodel\/(\w+)\s+(\d+)\s+\/\s+(\d+)\s+\=\s+(\d+)\%\s+(\d+)\s+\/\s+(\d+)\s+\=\s+(\d+)\%/)||
+				    ($_=~/^(Total)\s+(\d+)\s+\/\s+(\d+)\s+\=\s+(\d+)\%\s+(\d+)\s+\/\s+(\d+)\s+\=\s+(\d+)\%/)){
+						$ModuleName   = $1;
+						$FuncCovNum   = $2;
+						$FuncTotalNum = $3;
+						$FuncCovRatio = $4;
+						$CodeCovNum   = $5;
+						$CodeTotalNum = $6;
+						$CodeCovRatio = $7;
+                                                
+                                                
+						#next time need to update
+						if (ifexist($prj,$ModuleName,$cl) == 1) {}#$prj=Elite,$ModuleName=TAS,$cl=28892
+						else {
+							$disabled = 0;
+							$dtime = strftime("%Y-%m-%d %H:%M:%S",localtime());
+							$sql = 'INSERT INTO CodeCoverageModuleResult(BranchName,ModuleName,changelistNum,FuncCovNum,FuncTotalNum,FuncCovRatio,CodeCovNum,CodeTotalNum,CodeCovRatio,DoneDatetime,Disabled) '
+							." VALUES('".$prj."','".$ModuleName."','".$cl."','".$FuncCovNum."','".$FuncTotalNum."','".$FuncCovRatio."','".$CodeCovNum."','".$CodeTotalNum."','".$CodeCovRatio."','".$dtime."',".$disabled.")";
+							print $sql,"\n";
+							my $rv  = $dbh->do($sql);
+						}
+				}
+        }
+        close(FI);		
+}
+
+sub getFileTime
+{
+      my ($cl) = @_;  
+      opendir DH, $dir or die "Cannot open $dir: $!";
+      foreach $file(readdir DH)
+      {
+    
+              if ($file == $cl)
+                     {
+                      
+                      $file_path = "\\\\sape-filesrv\\build_results\\ABT2\\Arise_x64"."\\".$file;
+                      chomp($file_path);
+                      my $file_time = (stat($file_path))[9];
+                      $dtime = strftime "%Y-%m-%d %H:%M:%S", localtime($file_time);
+                      chomp($dtime);
+                      }
+       }
+closedir DH;
+}
+sub ifexist
+{
+	my ($p,$g,$cl) = @_;#$p=Elite,$g=TAS,$cl=28892
+	my $stmt = "SELECT * from CodeCoverageModuleResult WHERE BranchName='".$p
+			."' AND ModuleName = '".$g."' AND ChangelistNum = '".$cl."'";
+	my $sth = $dbh->prepare($stmt);
+        #$sth = DBI->connect(DBI:mysql:database=sat;host=satserver,"wsr", "wsr");
+        #"SELECT * from CodeCoverageModuleResult WHERE BranchName=Elite
+        # AND ModuleName = TAS AND ChangelistNum = 28892;
+	$sth->execute;
+	my $num = $sth->rows;
+	if ($num) {	return 1;}
+	else { return 0;}
+}
+
+sub get_last_cl
+{
+	my ($last_changelist_file) = @_;
+	my ($changelist)=0;
+	
+	open(INFILE, "<$last_changelist_file");
+
+	while(<INFILE>)
+	{
+			$changelist = (split(",",$_))[0];
+			chomp($changelist);
+			print "Current changelist is : $changelist\n";
+	}
+	close(INFILE);
+	
+	return $changelist;
+}
+
+sub write_last_cl
+{
+	my ($last_changelist_file,$cl) = @_;
+	my ($old_cl) = get_last_cl($last_changelist_file);
+	if($cl>$old_cl){
+		open(INFILE, ">$last_changelist_file") or die ("Input file $! cannot be opened to write.\n");
+		print INFILE $cl;
+		close(INFILE);
+	}
+}
